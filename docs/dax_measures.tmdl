@@ -1,0 +1,135 @@
+table Measure
+	lineageTag: 1f83701c-72bc-4426-bf50-0ea59480985f
+
+	measure 'Total Transactions' = ```
+			COUNT(Sales[TransactionID]) 
+			```
+		formatString: 0
+		lineageTag: 6317719b-7ad6-4adf-8bd2-8716b194d462
+
+	measure 'Total Revenue' = SUMX(Sales,Sales[Quantity] * RELATED(Products[UnitPrice]))
+		formatString: \$#,0;(\$#,0);\$#,0
+		lineageTag: 81e33b5b-bcd4-40cd-9499-dff2948ae5e5
+
+		annotation PBI_FormatHint = {"currencyCulture":"en-US"}
+
+	measure 'Total Quantity Sold' = ```
+			SUM(Sales[Quantity])  
+			```
+		formatString: 0
+		lineageTag: 8a9af994-55e5-4330-a4e5-decfc643660f
+
+	measure 'Total Target' = SUM(Targets[SalesTarget])
+		formatString: \$#,0.###############;(\$#,0.###############);\$#,0.###############
+		lineageTag: 956699f0-4949-4d0d-b818-8acfcef93b37
+
+		annotation PBI_FormatHint = {"currencyCulture":"en-US"}
+
+	measure 'Target Achievement %' = DIVIDE([Total Revenue],[Total Target],0)
+		formatString: 0.00%;-0.00%;0.00%
+		lineageTag: 5121b1eb-3a90-4884-82a8-5f0b49a06b25
+
+	measure 'Revenue PY' =
+			
+			CALCULATE(
+			    [Total Revenue],
+			    SAMEPERIODLASTYEAR('Date'[Date]),ALLSELECTED('Date'))
+		formatString: 0
+		lineageTag: 129b2080-c0c6-446a-9f25-61d6ce1c3eaf
+
+	measure 'YoY Growth %' = ```
+			DIVIDE([Total Revenue] - [Revenue PY],[Revenue PY],0) 
+			```
+		formatString: 0.00%;-0.00%;0.00%
+		lineageTag: ae42b948-538e-45c2-99b9-691ff55129f3
+
+	measure 'Category Target Distribution %' = DIVIDE([Total Target],CALCULATE([Total Target],ALL(Category[Category])))
+		lineageTag: 2e499f68-1cfc-4fab-9418-d30a7ed66dfa
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Top Product' = TOPN(1,VALUES(Products[ProductName]),[Total Revenue])
+		lineageTag: d6cd98c2-67c2-480f-807d-154545cf320f
+
+	measure Variance = [Total Revenue] - [Total Target]
+		formatString: 0
+		lineageTag: 0bd58843-a3cf-44d7-9e4a-80415c247539
+
+	measure 'Variance %' = DIVIDE([Variance],[Total Target])
+		formatString: 0.00%;-0.00%;0.00%
+		lineageTag: 7276c4ca-bc4e-4c6d-a0c0-47e346d4b09b
+
+	measure 'Transaction PY' = CALCULATE([Total Transactions],SAMEPERIODLASTYEAR('Date'[Date]),ALL('Date'))
+		formatString: 0
+		lineageTag: b7bd9ca0-b8fd-495c-a078-cd8174002e20
+
+	measure 'Transaction Growth %' = DIVIDE([Total Transactions] - [Transaction PY],[Transaction PY],0)
+		lineageTag: 31ab7289-b955-4ed3-b2b8-439936adaa88
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Quantity PY' = CALCULATE([Total Quantity Sold],SAMEPERIODLASTYEAR('Date'[Date]),ALL('Date'))
+		formatString: 0
+		lineageTag: 2819d1dd-d2ba-4cc7-9d8c-84f4e9ff181d
+
+	measure 'Quantity Growth %' = DIVIDE([Total Quantity Sold] - [Quantity PY],[Quantity PY],0)
+		lineageTag: cb88aa59-f8f5-4773-8af5-04fcc958701f
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'YoY label' = ```
+			
+			    VAR curr_year = MAX('Date'[Year])
+			    VAR min_year = MINX(ALL('Date'),'Date'[Year])
+			    VAR prev_year = curr_year - 1 
+			RETURN 
+			    IF(
+			        HASONEVALUE('Date'[Year]),
+			        IF( 
+			            prev_year < min_year,
+			            "No prior year",
+			            prev_year & " vs " & SELECTEDVALUE('Date'[Year])), 
+			        min_year & " vs " & curr_year)
+			```
+		lineageTag: d1dfff09-19a3-4498-932e-382f8e0affcf
+
+	measure 'Headline label' = ```
+			
+			    VAR curr_year = MAX('Date'[Year])
+			    VAR min_year = MIN('Date'[Year])
+			RETURN 
+			    IF(
+			        HASONEVALUE('Date'[Year]),
+			        "SALES PERFORMANCE DASHBOARD | " & SELECTEDVALUE('Date'[Year]), 
+			        "SALES PERFORMANCE DASHBOARD | " & min_year & "-" & curr_year)
+			```
+		lineageTag: 521f14ca-45d0-4f43-aa91-d019b0bc12b3
+
+	measure 'Tooltip Rev vs Tar' = ```
+			
+			VAR rev = [Total Revenue]
+			VAR tar = [Total Target]
+			VAR perc = DIVIDE(rev,tar,0)
+			RETURN 
+			"Revenue: " & FORMAT(rev, "$#,##0,K") & UNICHAR(10) &
+			"Target: " & FORMAT(tar, "$#,##0,K") & UNICHAR(10) &
+			"Achievement: " & FORMAT(perc, "0.0%") & UNICHAR(10) &
+			"(Revenue on left axis, Target on right axis)"
+			```
+		lineageTag: d71ae3b4-6f3a-46ec-a337-1fad638911c9
+
+	column Column
+		formatString: 0
+		lineageTag: c776c524-ab99-4115-8b72-5494ee3d4304
+		summarizeBy: sum
+		isNameInferred
+		sourceColumn: [Column]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Measure = calculated
+		mode: import
+		source = Row("Column", BLANK())
+
+	annotation PBI_Id = 380a4bb73c5e4467b2f30cce568fdb14
+

@@ -1,0 +1,176 @@
+# Power BI Repoint Guide — Excel → PostgreSQL Gold Layer
+
+> **Environment:** Power BI Desktop in Parallels Windows VM. All steps are GUI-only.  
+> **Goal:** Repoint the 4 import tables (Sales, Products, Customers, Targets) from Excel files to the `gold` schema in `medallion_db`. Leave the 3 DAX-computed tables (Date, Year, Category) untouched — they auto-regenerate.
+
+---
+
+## Prerequisites
+
+- PostgreSQL ODBC driver **or** the native Power BI PostgreSQL connector (built-in since May 2022 — no extra install needed)
+- `medallion_db` is running and the Gold tables are populated (`python pipeline/run_pipeline.py` has been run)
+- Power BI file is open in Desktop
+
+---
+
+## Step 1 — Open Power Query Editor
+
+1. In Power BI Desktop, click **Transform Data** (Home ribbon).  
+   Power Query Editor opens. You will see the 4 import queries in the left pane: `Sales`, `Products`, `Customers`, `Targets`.
+
+---
+
+## Step 2 — Repoint `Products` first
+
+Repoint Products before Sales because the Sales query merges Products into itself; if Products is already Postgres-backed the merge step stays valid.
+
+1. Select the **Products** query in the left pane.
+2. In the formula bar you will see something like:
+   ```
+   = Excel.Workbook(File.Contents("...Products.xlsx"), null, true)
+   ```
+3. Click **Home → New Source → More… → Database → PostgreSQL Database → Connect**.
+4. Enter:
+   - **Server:** `localhost`
+   - **Database:** `medallion_db`
+5. Click **OK**. If prompted for credentials, choose **Database** and enter your Postgres username and password.
+6. In the Navigator, expand `gold` → select **"Products"** → click **OK**.
+7. A new query `Products (2)` appears. Copy all its **Applied Steps** (right pane) and replace the steps in the original **Products** query, OR: right-click **Products (2)** → **Rename** to `Products_pg`, then update the Sales merge reference (Step 4 below).
+
+   **Easier method:** Right-click the existing **Products** query → **Advanced Editor** → replace the entire M code with:
+   ```m
+   let
+       Source     = PostgreSQL.Database("localhost", "medallion_db"),
+       gold_nav   = Source{[Schema="gold",Item="Products"]}[Data]
+   in
+       gold_nav
+   ```
+8. Click **Done**. The query should preview 10 rows with columns: ProductID, ProductName, Category, UnitPrice.
+
+---
+
+## Step 3 — Repoint `Customers`
+
+1. Select the **Customers** query.
+2. Open **Advanced Editor** and replace with:
+   ```m
+   let
+       Source   = PostgreSQL.Database("localhost", "medallion_db"),
+       gold_nav = Source{[Schema="gold",Item="Customers"]}[Data]
+   in
+       gold_nav
+   ```
+3. Verify preview: 200 rows, columns CustomerID, CustomerName, Country, Segment.
+
+---
+
+## Step 4 — Repoint `Targets`
+
+1. Select the **Targets** query.
+2. Open **Advanced Editor** and replace with:
+   ```m
+   let
+       Source   = PostgreSQL.Database("localhost", "medallion_db"),
+       gold_nav = Source{[Schema="gold",Item="Targets"]}[Data]
+   in
+       gold_nav
+   ```
+3. Verify preview: 40 rows, columns Year, Category, SalesTarget.
+
+---
+
+## Step 5 — Repoint `Sales` (keep the merge + Year-Month steps)
+
+Sales is the most important query because it merges Products and has a calculated column. The key is to **only replace the source step** and keep all downstream steps untouched.
+
+1. Select the **Sales** query → **Advanced Editor**.
+2. The existing M code looks roughly like:
+   ```m
+   let
+       Source          = Excel.Workbook(...),
+       Sales_Sheet     = Source{...}[Data],
+       ...
+       #"Merged Queries" = Table.NestedJoin(... Products ...),
+       ...
+       #"Year-Month"    = Table.AddColumn(... Format([OrderDate],"YYYY-MM") ...)
+   in
+       #"Year-Month"
+   ```
+3. Replace **only the first two steps** (Source + sheet navigation) with the Postgres source:
+   ```m
+   let
+       Source      = PostgreSQL.Database("localhost", "medallion_db"),
+       Sales_base  = Source{[Schema="gold",Item="Sales"]}[Data],
+       -- keep ALL existing downstream steps unchanged from here:
+       #"Merged Queries" = Table.NestedJoin(Sales_base, {"ProductID"},
+                               Products, {"ProductID"}, "Products", JoinKind.Left),
+       ...
+   ```
+   > The merge step pulls ProductName, Category from the already-repointed `Products` query (now Postgres-backed). The `Year-Month` calculated column and type changes continue to work because the base column names (TransactionID, OrderDate, CustomerID, ProductID, Quantity) are identical in `gold."Sales"`.
+
+4. Verify preview: 5,000 rows with TransactionID, OrderDate, CustomerID, ProductID, Quantity, Products.ProductName, Products.Category, Products.UnitPrice, Year-Month.
+
+---
+
+## Step 6 — Close & Apply
+
+1. Click **Home → Close & Apply** in Power Query Editor.
+2. Power BI reloads all 4 tables from Postgres.
+
+---
+
+## Step 7 — Verify DAX-computed tables regenerated
+
+After refresh, check the **Data** pane (right side):
+
+| Table | Expected state |
+|---|---|
+| `Date` | Regenerated by `CALENDARAUTO()` — rows span min/max OrderDate |
+| `Year` | Regenerated from `DISTINCT(Date[Year])` |
+| `Category` | Regenerated from `DISTINCT(Products[Category])` |
+
+If any of these show errors, click **Refresh** on the Home ribbon once more.
+
+---
+
+## Step 8 — Verify all measures resolve
+
+1. Open the **Measure** table in the Data pane.
+2. Click each measure — none should show a red error icon.
+3. Critical measures to spot-check in a visual:
+   - `Total Revenue` — should sum ~5.25M across all years
+   - `Target Achievement %` — should show values under 100% for all categories
+   - `YoY Growth %` — should be blank for 2015 (no prior year) and populated from 2016
+
+---
+
+## Step 9 — Fix Auto Date/Time if needed (risk flag)
+
+Power BI Desktop has an **Auto Date/Time** setting that creates hidden date tables per date column. This can conflict with the `Date` table built by `CALENDARAUTO()`.
+
+If you see duplicate date tables or broken time-intelligence measures:
+
+1. **File → Options → Current File → Data Load** → uncheck **Auto Date/Time**.
+2. Then mark the official date table: right-click the `Date` table in the Data pane → **Mark as date table** → select `Date` as the date column.
+3. Refresh.
+
+---
+
+## Step 10 — Publish to Power BI Service (Import mode)
+
+> **Important:** The Service cannot reach `localhost` in DirectQuery mode. Use **Import** mode only — this takes a snapshot of the Gold data into the Service.
+
+1. **Home → Publish → Select workspace → Publish**.
+2. Once uploaded, open the dataset in the Service → **Scheduled Refresh** → add Postgres credentials if prompted (not needed for a static portfolio snapshot).
+
+---
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| "DataSource.Error: PostgreSQL: could not connect" | Confirm PG is running on localhost:5432 and credentials match `.env` |
+| Column not found after repoint | Check that `gold."Sales"` column names exactly match — they must be mixed-case (TransactionID not transactionid) |
+| `Total Revenue` returns blank | Ensure `UnitPrice` is still on `gold."Products"` and the Products merge step in Sales survived |
+| Date table is missing | Run `CALENDARAUTO()` — it needs at least one date column in the model; repoint must complete before it fires |
+| Sales row count wrong | Re-run `python pipeline/run_pipeline.py` to ensure Gold is fully built, then refresh in Power BI |
