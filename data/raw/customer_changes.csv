@@ -1,0 +1,56 @@
+CustomerID,new_Segment,new_Country,effective_date
+2,Corporate,Thailand,2019-03-10
+2,Consumer,Thailand,2022-04-26
+7,Consumer,Thailand,2018-05-19
+7,Small Business,Thailand,2022-05-21
+8,Consumer,Indonesia,2021-08-09
+8,Consumer,Thailand,2024-05-03
+9,Small Business,Thailand,2017-07-27
+23,Consumer,Malaysia,2018-08-29
+24,Consumer,Malaysia,2019-09-04
+27,Corporate,Indonesia,2019-07-26
+27,Corporate,Malaysia,2024-04-27
+29,Consumer,Thailand,2017-05-01
+29,Corporate,Indonesia,2023-07-07
+36,Consumer,Singapore,2019-01-19
+36,Corporate,Singapore,2020-03-24
+41,Small Business,Malaysia,2016-02-27
+51,Small Business,Indonesia,2021-01-04
+51,Small Business,Thailand,2023-04-18
+56,Corporate,Singapore,2021-09-16
+56,Small Business,Thailand,2024-05-06
+57,Small Business,Singapore,2017-11-15
+58,Small Business,Malaysia,2016-06-07
+60,Consumer,Singapore,2017-03-17
+63,Small Business,Thailand,2016-02-16
+71,Small Business,Thailand,2018-03-26
+71,Consumer,Singapore,2023-04-10
+72,Corporate,Thailand,2019-03-25
+72,Small Business,Thailand,2022-08-31
+108,Small Business,Indonesia,2021-01-10
+108,Consumer,Indonesia,2024-06-19
+109,Corporate,Indonesia,2019-08-10
+115,Corporate,Thailand,2019-01-18
+130,Small Business,Indonesia,2018-11-11
+140,Consumer,Malaysia,2016-05-16
+140,Small Business,Indonesia,2023-05-06
+144,Corporate,Malaysia,2021-07-30
+151,Small Business,Indonesia,2021-06-17
+151,Consumer,Thailand,2023-05-02
+152,Corporate,Malaysia,2021-03-20
+152,Corporate,Indonesia,2022-11-28
+155,Small Business,Indonesia,2021-08-16
+155,Consumer,Indonesia,2022-08-23
+164,Corporate,Indonesia,2016-03-03
+164,Small Business,Indonesia,2017-12-18
+167,Small Business,Thailand,2020-11-09
+174,Corporate,Singapore,2018-02-20
+174,Corporate,Malaysia,2020-03-15
+186,Corporate,Singapore,2020-02-29
+186,Corporate,Malaysia,2021-06-18
+189,Consumer,Indonesia,2019-12-06
+190,Corporate,Singapore,2017-07-24
+192,Corporate,Indonesia,2020-02-23
+192,Small Business,Indonesia,2023-09-27
+198,Small Business,Singapore,2021-08-02
+198,Consumer,Singapore,2024-05-30
