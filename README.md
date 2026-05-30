@@ -209,7 +209,6 @@ The synchronised decline across all 4 markets suggests a macro or demand-side fa
 
 ## Dashboard
 
-> Screenshot will be added after Power BI repoint is complete (see [`docs/powerbi_repoint_guide.md`](docs/powerbi_repoint_guide.md)).
 
 ![Dashboard](assets/dashboard_screenshot.png)
 
